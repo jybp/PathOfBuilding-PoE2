@@ -713,7 +713,8 @@ function calcs.reducePoolsByDamage(poolTable, damageTable, actor)
 				resourcesLostToTypeDamage[damageType].eternalLifePrevented = tempDamage >= 1 and tempDamage * esBypass or nil
 			elseif energyShield > 0 and esBypass < 1 then
 				local MoMEBPool = energyShield
-				local combinedPool = MoMPool + lifeHitPool
+				-- Runic Ward can absorb damage that bypasses Energy Shield.
+				local combinedPool = MoMPool + lifeHitPool + (life > 0 and wardApplies and ward or 0)
 				if esBypass > 0 and combinedPool < m_huge then
 					local esCap = combinedPool * ((1 - esBypass) / esBypass) * esDamageTypeMultiplier
 					MoMEBPool = m_min(esCap, energyShield)
@@ -3342,7 +3343,7 @@ function calcs.buildDefenceEstimations(env, actor)
 	local ward = modDB:Sum("BASE", nil, "WardBypass") == 0 and output.Ward or 0
 	for _, damageType in ipairs(dmgTypeList) do
 		output[damageType.."TotalPool"] = output[damageType.."ManaEffectiveLife"]
-		output[damageType.."TotalHitPool"] = output[damageType.."MoMHitPool"]
+		output[damageType.."TotalHitPool"] = output[damageType.."MoMHitPool"] + (output.LifeRecoverable > 0 and ward or 0)
 		local esBypass = output[damageType.."EnergyShieldBypass"] / 100
 		local chaosESMultiplier = damageType == "Chaos" and not modDB:Flag(nil, "ChaosNotDoubleESDamage") and 2 or 1
 		if modDB:Flag(nil, "EternalLife") then
@@ -3778,10 +3779,6 @@ function calcs.buildDefenceEstimations(env, actor)
 	do
 		-- fix total pools, as they aren't used anymore
 		for _, damageType in ipairs(dmgTypeList) do
-			-- ward
-			if modDB:Sum("BASE", nil, "WardBypass") == 0 then
-				output[damageType.."TotalHitPool"] = output[damageType.."TotalHitPool"] + output.Ward
-			end
 			-- aegis
 			output[damageType.."TotalHitPool"] = output[damageType.."TotalHitPool"] + m_max(m_max(output[damageType.."Aegis"], output["sharedAegis"]), isElemental[damageType] and output[damageType.."AegisDisplay"] or 0)
 			-- guard skill
